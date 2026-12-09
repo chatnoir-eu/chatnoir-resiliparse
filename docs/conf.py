@@ -45,6 +45,7 @@ extensions = [
     'sphinx_click',
     'sphinx_rtd_theme',
     'sphinx_substitution_extensions',
+    'sphinxcontrib.mermaid',
 ]
 
 # Add any paths that contain templates here, relative to this directory.
@@ -85,6 +86,9 @@ html_static_path = ['_static']
 html_css_files = [
     'style.css',
 ]
+
+# Diagrams are sized in style.css. The full-screen button only adds clutter to small diagrams.
+mermaid_fullscreen = False
 
 # -- Stub patching -----------------------------------------------------------
 

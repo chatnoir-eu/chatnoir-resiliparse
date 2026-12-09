@@ -57,8 +57,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (health_reporter, health_service) = tonic_health::server::health_reporter();
     health_reporter.set_serving::<WarcServiceServer<WarcParser>>().await;
 
+    // Register the health descriptors too, so reflection clients such as grpcurl
+    // can call grpc.health.v1.Health without a local copy of health.proto.
     let reflection_service = tonic_reflection::server::Builder::configure()
         .register_encoded_file_descriptor_set(proto::FILE_DESCRIPTOR_SET)
+        .register_encoded_file_descriptor_set(tonic_health::pb::FILE_DESCRIPTOR_SET)
         .build_v1()?;
 
     let builder = fastwarc_grpc::transport::configure_server(Server::builder())

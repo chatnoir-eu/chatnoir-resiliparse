@@ -11,6 +11,8 @@ repository.workspace = true
 readme = "README.md"
 keywords = ["warc", "grpc", "fastwarc", "webarchive"]
 categories = ["network-programming", "parser-implementations"]
+# The Java, Node.js and Go clients under examples/ are not part of the crate.
+exclude = ["examples/go", "examples/java-spring", "examples/node"]
 
 [dependencies]
 cap-std = "4"

@@ -51,3 +51,21 @@ h6 {
     padding-top: 24px;
     margin: 24px 0;
 }
+
+/* Mermaid diagrams: take the height the diagram needs, but never more than about one screen. */
+.rst-content pre.mermaid > svg {
+    height: auto;
+    max-height: 520px;
+}
+
+/* Listings marked with :class: wrap-lines break long lines instead of scrolling sideways. */
+.rst-content div.wrap-lines div.highlight pre {
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
+/* Tables marked with :class: wrap-cells wrap their text instead of scrolling sideways. */
+.rst-content table.wrap-cells td,
+.rst-content table.wrap-cells th {
+    white-space: normal;
+}

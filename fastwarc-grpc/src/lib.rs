@@ -222,7 +222,8 @@
 //!   reports the error and advances to the next record.
 //! * A WARC framing failure (invalid header, truncated stream) is **non-recoverable** and ends
 //!   the response stream.
-//! * A payload read failure after `record_start` was sent is **non-recoverable**. The server
+//! * A payload read failure after `record_start` was sent is **non-recoverable**. This includes
+//!   input that ends before a record's declared `Content-Length` when payloads are streamed. The server
 //!   emits the `record_error` followed by a `record_end` that terminates the aborted record's
 //!   sequence (its `payload_length` counts the bytes streamed before the failure), then ends the
 //!   stream. Transport failures can interrupt this sequence.
