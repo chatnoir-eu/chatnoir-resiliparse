@@ -65,8 +65,12 @@ message RecordMetadata {
   // content_length is the remaining record content length after HTTP header
   // parsing, when enabled. Payload decoding does not recompute this value.
   uint64 content_length = 3;
-  // stream_pos is the byte offset of the record start in the (uncompressed)
-  // source stream.
+  // stream_pos is the byte offset at which the record starts in the source
+  // stream: the bytes the client sent, or the file named by archive_path. For
+  // gzip, Zstandard or LZ4 input this is a position in the compressed data, so
+  // with one compressed member per record it can be used to seek to the record
+  // in the original file. For uncompressed input it is a position in the file
+  // itself.
   uint64 stream_pos = 4;
   // is_http indicates the record content was detected as an HTTP message
   // (Content-Type: application/http).

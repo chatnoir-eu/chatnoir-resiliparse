@@ -1,0 +1,31 @@
+# [start-channel]
+spring:
+  grpc:
+    client:
+      channel:
+        fastwarc:
+          # Where fastwarc-grpc is listening. Override with the
+          # FASTWARC_TARGET environment variable, e.g. static://warc-box:50061
+          target: ${FASTWARC_TARGET:static://localhost:50061}
+          # A response message can carry a whole batch of records, so allow
+          # the same 16 MiB the server allows on its side.
+          inbound:
+            message:
+              max-size: 16MB
+# [end-channel]
+  servlet:
+    multipart:
+      enabled: false
+  mvc:
+    async:
+      # Spring MVC handles a StreamingResponseBody as an asynchronous request.
+      # Its default time limit (30 seconds on Tomcat) would cut a long archive
+      # off with a 200 status and no error line, so allow as long as the gRPC
+      # call itself may take.
+      request-timeout: ${warc-pipeline.call-timeout}
+
+warc-pipeline:
+  # Upper bound for one whole archive, upload and parsing included.
+  call-timeout: 30m
+  # Records larger than this are cut off before they reach Tika.
+  max-payload-bytes: 8MB

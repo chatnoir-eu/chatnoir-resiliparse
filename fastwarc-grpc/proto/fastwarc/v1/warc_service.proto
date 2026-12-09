@@ -181,8 +181,11 @@ message RecordEnd {
 // streaming that record's payload and the record_end that follows terminates
 // the aborted sequence.
 message RecordError {
-  // stream_pos is the byte offset in the source stream at which the failed
-  // record began. Zero when the iterator does not expose a position.
+  // stream_pos is the byte offset at which the failed record began in the
+  // source stream: the bytes the client sent, or the file named by
+  // archive_path. For compressed input it is a position in the compressed
+  // data, as for RecordMetadata.stream_pos. Zero when the iterator does not
+  // expose a position.
   uint64 stream_pos = 1;
   // recoverable indicates whether parsing can continue after the error.
   bool recoverable = 2;

@@ -5,6 +5,9 @@ Streaming gRPC server exposing the `fastwarc` WARC parser via binary gRPC messag
 Usage documentation and client examples live in the crate docs: `cargo doc -p fastwarc-grpc --open`. The protobuf
 contracts are in [`proto/`](proto).
 
+Complete clients in Java, Node.js and Go are in [`examples/`](examples). Each one has a tutorial in the Resiliparse
+manual.
+
 ## Service
 
 - `fastwarc.v1.WarcService/ParseWarc` (bidirectional streaming): send one `config` message, then raw archive bytes

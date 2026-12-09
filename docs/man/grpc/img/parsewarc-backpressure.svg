@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 40 720 222" role="img"
+     aria-labelledby="t d" font-family="Lato, 'Helvetica Neue', Helvetica, Arial, sans-serif">
+  <title id="t">A ParseWarc call with back-pressure</title>
+  <desc id="d">Archive chunks travel from the client to fastwarc-grpc while record events travel back at the same
+    time. When the client is busy with one record and stops reading, the record events stop, the server pauses
+    parsing, and the upload stops too. When the client reads again, both directions resume.</desc>
+  <style>
+    /* One cycle is 16 s. Both trains travel 864 units per cycle, which is three times the 288-unit pattern,
+       so the loop has no visible seam. Each train moves for 70% of the cycle and waits for 30%. */
+    .req  { animation: req 16s linear infinite; }
+    .resp { animation: resp 16s linear infinite; }
+    @keyframes req  { 0% { transform: translateX(0) }  50% { transform: translateX(617.14px) }
+                      80% { transform: translateX(617.14px) }  100% { transform: translateX(864px) } }
+    @keyframes resp { 0% { transform: translateX(0) }  46% { transform: translateX(-567.77px) }
+                      76% { transform: translateX(-567.77px) } 100% { transform: translateX(-864px) } }
+    .busy   { opacity: 0; animation: busy 16s linear infinite; }
+    .idle   { animation: idle 16s linear infinite; }
+    .paused { opacity: 0; animation: halt 16s linear infinite; }
+    .parse  { animation: parse 16s linear infinite; }
+    @keyframes busy   { 0%, 43% { opacity: 0 } 45%, 73% { opacity: 1 } 75%, 100% { opacity: 0 } }
+    @keyframes idle   { 0%, 43% { opacity: 1 } 45%, 73% { opacity: 0 } 75%, 100% { opacity: 1 } }
+    @keyframes halt  { 0%, 47% { opacity: 0 } 49%, 77% { opacity: 1 } 79%, 100% { opacity: 0 } }
+    @keyframes parse  { 0%, 47% { opacity: 1 } 49%, 77% { opacity: 0 } 79%, 100% { opacity: 1 } }
+    .c1 { animation: c1 16s linear infinite; }
+    .c2 { opacity: 0; animation: c2 16s linear infinite; }
+    .c3 { opacity: 0; animation: c3 16s linear infinite; }
+    @keyframes c1 { 0%, 42% { opacity: 1 } 44%, 100% { opacity: 0 } }
+    @keyframes c2 { 0%, 44% { opacity: 0 } 46%, 74% { opacity: 1 } 76%, 100% { opacity: 0 } }
+    @keyframes c3 { 0%, 76% { opacity: 0 } 78%, 98% { opacity: 1 } 100% { opacity: 0 } }
+    /* Readers who ask for reduced motion get the first frame as a still picture. */
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+    .mono  { font-family: SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; font-size: 10px; }
+    .label { font-size: 12px; fill: #404040; }
+    .name  { font-size: 14px; font-weight: 700; fill: #2c3e50; }
+    .state { font-size: 12px; }
+    .cap   { font-size: 14px; fill: #404040; }
+  </style>
+  <defs>
+    <clipPath id="pipe-req"><rect x="146" y="78" width="428" height="34"/></clipPath>
+    <clipPath id="pipe-resp"><rect x="146" y="142" width="428" height="34"/></clipPath>
+    <!-- Four upload chunks, 72 units apart. -->
+    <g id="chunks">
+      <g id="chunk"><rect x="12" y="85" width="48" height="20" rx="3" fill="#2980b9"/>
+        <text class="mono" x="36" y="99" text-anchor="middle" fill="#fff">chunk</text></g>
+      <use xlink:href="#chunk" href="#chunk" x="72"/><use xlink:href="#chunk" href="#chunk" x="144"/>
+      <use xlink:href="#chunk" href="#chunk" x="216"/>
+    </g>
+    <!-- One record on its way back. It travels right to left, so record_start leads on the left. -->
+    <g id="record">
+      <rect x="6" y="149" width="60" height="20" rx="3" fill="#1e8449"/>
+      <text class="mono" x="36" y="163" text-anchor="middle" fill="#fff">start</text>
+      <rect x="78" y="149" width="60" height="20" rx="3" fill="#a9dfbf"/>
+      <text class="mono" x="108" y="163" text-anchor="middle" fill="#145a32">payload</text>
+      <rect x="150" y="149" width="60" height="20" rx="3" fill="#a9dfbf"/>
+      <text class="mono" x="180" y="163" text-anchor="middle" fill="#145a32">payload</text>
+      <rect x="222.5" y="149.5" width="59" height="19" rx="3" fill="#fff" stroke="#1e8449"/>
+      <text class="mono" x="252" y="163" text-anchor="middle" fill="#145a32">end</text>
+    </g>
+  </defs>
+
+  <text class="label" x="360" y="68" text-anchor="middle">requests: one config, then archive chunks &#8594;</text>
+  <rect x="146" y="78" width="428" height="34" fill="#f4f6f7" stroke="#d5d8dc"/>
+  <g clip-path="url(#pipe-req)"><g class="req">
+    <use xlink:href="#chunks" href="#chunks" x="-718"/><use xlink:href="#chunks" href="#chunks" x="-430"/>
+    <use xlink:href="#chunks" href="#chunks" x="-142"/><use xlink:href="#chunks" href="#chunks" x="146"/>
+    <use xlink:href="#chunks" href="#chunks" x="434"/>
+  </g></g>
+
+  <rect x="146" y="142" width="428" height="34" fill="#f4f6f7" stroke="#d5d8dc"/>
+  <g clip-path="url(#pipe-resp)"><g class="resp">
+    <use xlink:href="#record" href="#record" x="146"/><use xlink:href="#record" href="#record" x="434"/>
+    <use xlink:href="#record" href="#record" x="722"/><use xlink:href="#record" href="#record" x="1010"/>
+    <use xlink:href="#record" href="#record" x="1298"/>
+  </g></g>
+  <text class="label" x="360" y="196" text-anchor="middle">&#8592; responses: record_start, payload_chunk, record_end</text>
+
+
+  <rect x="12" y="50" width="134" height="154" rx="8" fill="#eaf2f8" stroke="#2980b9" stroke-width="1.5"/>
+  <rect class="busy" x="12" y="50" width="134" height="154" rx="8" fill="#fef5e7" stroke="#b9770e" stroke-width="1.5"/>
+  <text class="name" x="79" y="100" text-anchor="middle">Client</text>
+  <text class="state idle" x="79" y="150" text-anchor="middle" fill="#1e8449">reading records</text>
+  <text class="state busy" x="79" y="142" text-anchor="middle" fill="#9c640c">busy with one</text>
+  <text class="state busy" x="79" y="158" text-anchor="middle" fill="#9c640c">record, not reading</text>
+
+  <rect x="574" y="50" width="134" height="154" rx="8" fill="#eaf2f8" stroke="#2980b9" stroke-width="1.5"/>
+  <rect class="paused" x="574" y="50" width="134" height="154" rx="8" fill="#fef5e7" stroke="#b9770e" stroke-width="1.5"/>
+  <text class="name" x="641" y="100" text-anchor="middle">fastwarc-grpc</text>
+  <text class="state parse" x="641" y="150" text-anchor="middle" fill="#1e8449">parsing</text>
+  <text class="state paused" x="641" y="142" text-anchor="middle" fill="#9c640c">paused until the</text>
+  <text class="state paused" x="641" y="158" text-anchor="middle" fill="#9c640c">client reads</text>
+
+  <text class="cap c1" x="360" y="244" text-anchor="middle">Records come back while the archive is still being uploaded.</text>
+  <text class="cap c2" x="360" y="244" text-anchor="middle">The client stops reading. Flow control pauses the server, then the upload.</text>
+  <text class="cap c3" x="360" y="244" text-anchor="middle">The client reads again and both directions resume. Nothing piled up.</text>
+</svg>

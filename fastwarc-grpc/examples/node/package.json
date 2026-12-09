@@ -1,0 +1,27 @@
+{
+  "name": "warc-summary",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Stream a WARC file through fastwarc-grpc and print one line per record",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "warc-summary": "src/cli.ts"
+  },
+  "scripts": {
+    "prepare": "npm run generate",
+    "generate": "proto-loader-gen-types --longs=String --enums=String --defaults --oneofs --includeComments --importFileExtension=.ts --grpcLib=@grpc/grpc-js --outDir=src/generated fastwarc/v1/warc_service.proto -I ../../proto",
+    "check": "tsc --noEmit",
+    "test": "node --test --test-force-exit"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "1.14.7",
+    "@grpc/proto-loader": "0.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "7.0.2"
+  }
+}
