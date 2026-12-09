@@ -251,6 +251,8 @@ async fn assert_services(address: String) -> Channel {
             panic!("expected service listing");
         };
         assert!(services.service.iter().any(|service| service.name == "fastwarc.v1.WarcService"));
+        // Health must be discoverable too, or reflection-based tools cannot call it.
+        assert!(services.service.iter().any(|service| service.name == "grpc.health.v1.Health"));
         channel
     }).await.expect("server services did not become ready")
 }

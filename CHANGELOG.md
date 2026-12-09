@@ -20,6 +20,7 @@
 - **Breaking:** Decode HTTP transfer encoding by default. Use `AUTO_DECODE_NONE` to read the stored body.
 - Report unsupported HTTP encodings as recoverable when auto-decoding is enabled.
 - Report a non-recoverable error when the input ends inside a record's payload.
+- List the health service in server reflection.
 
 ## 2.0.1 (2026-11-04)
 
