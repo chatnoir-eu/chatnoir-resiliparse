@@ -107,31 +107,99 @@ async fn stream_warcfile_compressed(#[case] file: &str) {
 }
 
 /// clipped.warc.gz contains a single record whose payload is truncated: the
-/// gzip container is intact, so iteration ends cleanly and the truncation is
-/// observable only as a payload shorter than the declared Content-Length.
-/// The service must reproduce exactly that (no `record_error`, short payload).
+/// gzip container is intact, so the WARC iterator ends cleanly and only the
+/// payload is short. The service must not pass that off as a complete
+/// record: it streams the bytes it has, then reports a non-recoverable
+/// `record_error` and closes the aborted record with `record_end`.
+#[rstest]
+#[case::whole_block(false, pb::AutoDecode::Unspecified)]
+#[case::http_body_transfer_decoded(true, pb::AutoDecode::Unspecified)]
+#[case::http_body_raw(true, pb::AutoDecode::None)]
+#[case::http_body_fully_decoded(true, pb::AutoDecode::All)]
 #[tokio::test]
-async fn stream_clipped_gz() {
-    let config = default_config();
+async fn stream_clipped_gz_reports_truncation(#[case] parse_http: bool, #[case] decode: pb::AutoDecode) {
+    let config = pb::ParseWarcConfig {
+        parse_http: Some(parse_http),
+        decode_http_payload: decode as i32,
+        ..Default::default()
+    };
     let responses = collect_warc("clipped.warc.gz", 4096, &config).await;
-    let outcomes = group_responses(&responses);
 
-    // Direct reference run.
+    // Direct reference run: the payload bytes that exist.
     let reader = std::fs::File::open(data_path("clipped.warc.gz")).unwrap();
     let mut direct = Vec::new();
-    let mut direct_errors = Vec::new();
     for item in ArchiveIterator::with_options(reader, direct_options(&config)) {
-        match item {
-            Ok(record) => {
-                let mut record = record.borrow_mut();
-                let mut payload = Vec::new();
-                record.reader_mut().unwrap().read_to_end(&mut payload).unwrap();
-                direct.push((record.content_length(), payload.len()));
-            }
-            Err(e) => direct_errors.push(e.to_string()),
-        }
+        let record = item.unwrap();
+        let mut record = record.borrow_mut();
+        let mut payload = Vec::new();
+        record.reader_mut().unwrap().read_to_end(&mut payload).unwrap();
+        direct.push((record.content_length(), payload));
     }
+    assert_eq!(direct.len(), 1);
+    let (declared, direct_payload) = &direct[0];
+    assert!((direct_payload.len() as u64) < *declared, "fixture should be clipped");
 
+    // Wire sequence: start, chunks, error, end.
+    let mut events = Vec::new();
+    common::for_each_event(&responses, |r| events.push(r.kind.clone().unwrap()));
+    let Some(pb::parse_warc_response::Kind::RecordStart(start)) = events.first() else {
+        panic!("expected record_start first, got {:?}", events.first());
+    };
+    assert_eq!(start.metadata.as_ref().unwrap().content_length, *declared);
+    let streamed: Vec<u8> = events
+        .iter()
+        .filter_map(|e| match e {
+            pb::parse_warc_response::Kind::PayloadChunk(c) => Some(c.data.to_vec()),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    assert_eq!(&streamed, direct_payload, "available payload bytes must still be streamed");
+
+    let tail = &events[events.len() - 2..];
+    let pb::parse_warc_response::Kind::RecordError(error) = &tail[0] else {
+        panic!("expected record_error before the final record_end, got {:?}", tail[0]);
+    };
+    assert!(!error.recoverable);
+    let missing = declared - direct_payload.len() as u64;
+    assert_eq!(
+        error.message,
+        format!("failed to read record payload: input ended {missing} bytes before the end of the record")
+    );
+    let pb::parse_warc_response::Kind::RecordEnd(end) = &tail[1] else {
+        panic!("expected record_end last, got {:?}", tail[1]);
+    };
+    assert_eq!(end.payload_length, direct_payload.len() as u64);
+
+    // The protocol checker sees an aborted record, not a complete one.
+    let outcomes = group_responses(&responses);
+    assert!(records_only(&outcomes).is_empty());
+}
+
+/// An uncompressed upload that stops in the middle of a record body is the
+/// same situation as a clipped file.
+#[tokio::test]
+async fn stream_cut_off_upload_reports_truncation() {
+    let data = std::fs::read(data_path("warcfile.warc")).unwrap();
+    let addr = common::start_warc_server().await;
+    let mut client = common::connect_warc_client(addr).await;
+    let config = pb::ParseWarcConfig {
+        record_types: vec![pb::WarcRecordType::Response as i32],
+        ..default_config()
+    };
+    // The second response record starts at byte 39775 and is ~100 KiB long.
+    let requests = common::warc_requests(&data[..60_000], 16 << 10, &config);
+    let mut stream = client
+        .parse_warc(tokio_stream::iter(requests))
+        .await
+        .unwrap()
+        .into_inner();
+    let mut responses = Vec::new();
+    while let Some(resp) = stream.message().await.unwrap() {
+        responses.push(resp);
+    }
+    let outcomes = group_responses(&responses);
+    assert_eq!(records_only(&outcomes).len(), 1, "the first response record is complete");
     let errors: Vec<_> = outcomes
         .iter()
         .filter_map(|o| match o {
@@ -139,23 +207,32 @@ async fn stream_clipped_gz() {
             RecordOutcome::Record { .. } => None,
         })
         .collect();
-    assert_eq!(errors.len(), direct_errors.len());
-    for (streamed, direct) in errors.iter().zip(&direct_errors) {
-        assert!(streamed.recoverable);
-        assert_eq!(&streamed.message, direct);
-    }
+    assert_eq!(errors.len(), 1);
+    assert!(!errors[0].recoverable);
+    assert!(errors[0].message.contains("bytes before the end of the record"), "{}", errors[0].message);
+}
 
-    let records = records_only(&outcomes);
-    assert_eq!(records.len(), direct.len());
-    for ((metadata, payload, end), (declared, direct_len)) in records.iter().zip(&direct) {
-        assert_eq!(metadata.content_length, *declared);
-        assert_eq!(u64::try_from(payload.len()).unwrap(), *direct_len as u64);
-        assert_eq!(end.payload_length, *direct_len as u64);
-    }
-    assert_eq!(records.len(), 1);
-    let (metadata, _, end) = records[0];
-    // The record is clipped: the declared length exceeds the actual payload.
-    assert!(end.payload_length < metadata.content_length, "clipped record should stream a short payload");
+/// ParseArchive shares the pipeline, so a clipped archive yields the
+/// truncation as a non-recoverable error and no record.
+#[tokio::test]
+async fn parse_archive_clipped_reports_truncation() {
+    let mut client = common::warc_client().await;
+    let response = client
+        .parse_archive(pb::ParseArchiveRequest {
+            config: Some(default_config()),
+            archive: std::fs::read(data_path("clipped.warc.gz")).unwrap().into(),
+        })
+        .await
+        .unwrap()
+        .into_inner();
+    assert!(response.records.is_empty());
+    assert_eq!(response.errors.len(), 1);
+    assert!(!response.errors[0].recoverable);
+    assert!(
+        response.errors[0]
+            .message
+            .contains("bytes before the end of the record")
+    );
 }
 
 /// The clueweb-quirk fixture needs quirks mode to parse at all.

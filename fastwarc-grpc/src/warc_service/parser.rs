@@ -16,10 +16,11 @@
 //! `ParseWarc` event sequence.
 
 use std::cell::RefCell;
-use std::io::{self, BufRead};
+use std::io::{self, BufRead, Seek};
 use std::rc::Rc;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use fastwarc::stream_io::bufread::LimitedBufReader;
 use fastwarc::stream_io::traits::IntoWarcReader;
 use fastwarc::warc::iter::{ArchiveIterator, ArchiveIteratorOptions};
 use fastwarc::warc::record::WarcRecord;
@@ -202,10 +203,37 @@ fn stream_payload(
         }
         match end {
             None => {}
-            Some(Ok(())) => return Ok(Some(pending.lock().offset)),
+            Some(Ok(())) => {
+                let streamed = pending.lock().offset;
+                if let Some(missing) = missing_block_bytes(reader) {
+                    let error = io::Error::new(
+                        io::ErrorKind::UnexpectedEof,
+                        format!("input ended {missing} bytes before the end of the record"),
+                    );
+                    return Err((streamed, error));
+                }
+                return Ok(Some(streamed));
+            }
             Some(Err(error)) => return Err((pending.lock().offset, error)),
         }
     }
+}
+
+/// After EOF, returns how many bytes of the record block never arrived.
+///
+/// The record reader is limited to the block's declared length, so reaching
+/// EOF before that limit means the input itself ended early (a clipped file
+/// or an interrupted upload). Payloads behind HTTP decoders sit under an
+/// unlimited outer reader and are not checked here: a truncated chunked body
+/// already fails in the transfer decoder, but a truncated gzip content
+/// encoding currently ends without an error.
+fn missing_block_bytes(reader: &mut LimitedBufReader) -> Option<u64> {
+    let limit = reader.limit();
+    if limit == u64::MAX {
+        return None;
+    }
+    let pos = reader.stream_position().ok()?;
+    (pos < limit).then(|| limit - pos)
 }
 
 /// Reads into `pending` until it holds `chunk_size` bytes, EOF, or an error.

@@ -49,7 +49,8 @@ service WarcService {
   // Each returned record has one record_start, zero or more payload_chunk
   // messages, and one record_end. HTTP header errors are recoverable. WARC
   // framing errors end the response stream. If reading a record's payload
-  // fails after record_start was sent, the server emits a non-recoverable
+  // fails after record_start was sent, including input that ends before the
+  // record's declared length, the server emits a non-recoverable
   // record_error followed by a record_end that terminates that record's
   // sequence, then ends the stream. Transport failures can interrupt this
   // sequence.
